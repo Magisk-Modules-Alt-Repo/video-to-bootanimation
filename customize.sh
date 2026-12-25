@@ -120,12 +120,7 @@ ui_print "- Bootanimation.zip created successfully"
 
 if [ "$audio_enabled" = "1" ]; then
 	printf '%s\n' "persist.sys.bootanim.play_sound=1" > "${MODPATH}/system.prop"
-	if command -v resetprop >/dev/null 2>&1; then
-		resetprop persist.sys.bootanim.play_sound 1
-	else
-		setprop persist.sys.bootanim.play_sound 1
-	fi
-	ui_print "- Enabled bootanimation audio (persist.sys.bootanim.play_sound=1)"
+	ui_print "- Enabled bootanimation audio via system.prop (persist.sys.bootanim.play_sound=1)"
 fi
 
 for path in /system/product/media /system/media; do
