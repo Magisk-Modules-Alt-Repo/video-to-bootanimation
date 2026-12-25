@@ -38,6 +38,8 @@ CFG="/sdcard/cfg.txt"
 if [ -f "$CFG" ]; then
 	ui_print "- Reading configuration from $CFG"
 	while IFS='=' read -r key val; do
+		key=$(printf '%s' "$key" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+		val=$(printf '%s' "$val" | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
 		[ -z "$key" ] && continue
 		case "$key" in
 			video)  video="$val" ;;
@@ -48,7 +50,7 @@ if [ -f "$CFG" ]; then
 			output) output="$val" ;;
 		esac
 	done <<EOF
-$(grep -v '^[[:space:]]*#' "$CFG" | grep '=')
+$(tr -d '\r' < "$CFG" | grep -v '^[[:space:]]*#' | grep '=')
 EOF
 fi
 
@@ -97,11 +99,17 @@ else
 fi
 mkdir -p "$MOD_MEDIA"
 
+audio_norm=$(printf '%s' "$audio" | tr '[:upper:]' '[:lower:]')
+audio_enabled=0
+case "$audio_norm" in
+	on|true|1|yes) audio_enabled=1 ;;
+esac
+
 ui_print "- Generating bootanimation..."
 CMD="${MOD_BIN}/vid2boot -i ${video} -o ${MOD_MEDIA}/bootanimation.zip"
 [ -n "$width" ] && [ -n "$height" ] && CMD="${CMD} -W ${width} -H ${height}"
 [ -n "$fps" ] && CMD="${CMD} -f ${fps}"
-[ "$audio" = "on" ] && CMD="${CMD} --with-audio"
+[ "$audio_enabled" = "1" ] && CMD="${CMD} --with-audio"
 
 ${CMD} 2>&1 | while IFS= read -r line; do 
 	ui_print "  ${line}"
@@ -109,6 +117,16 @@ done
 
 [ -f "${MOD_MEDIA}/bootanimation.zip" ] || abort "Bootanimation generation failed."
 ui_print "- Bootanimation.zip created successfully"
+
+if [ "$audio_enabled" = "1" ]; then
+	printf '%s\n' "persist.sys.bootanim.play_sound=1" > "${MODPATH}/system.prop"
+	if command -v resetprop >/dev/null 2>&1; then
+		resetprop persist.sys.bootanim.play_sound 1
+	else
+		setprop persist.sys.bootanim.play_sound 1
+	fi
+	ui_print "- Enabled bootanimation audio (persist.sys.bootanim.play_sound=1)"
+fi
 
 for path in /system/product/media /system/media; do
 	if [ -f "${path}/bootanimation-dark.zip" ]; then
